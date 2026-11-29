@@ -29,7 +29,7 @@
     <main id="workspace" tabindex="-1">
       <div id="storage-alert" class="alert" role="alert" hidden></div>
       <section class="page-heading"><div><p class="eyebrow">WAREHOUSE INVENTORY CONTROL</p><h1>Inventory Audit <span>Workspace.</span></h1><p>Record counts. Check differences. Export results.</p></div><div class="heading-actions no-print"><button class="button secondary" id="print-button"><span aria-hidden="true">▤</span> Print report</button><button class="button secondary" id="export-button"><span aria-hidden="true">↓</span> Export report</button></div></section>
-      <div class="session-bar"><div class="session-indicator" aria-hidden="true"></div><label for="session-select">Current Audit</label><select id="session-select" aria-label="Current audit"></select><span class="tag" id="session-status">Active</span><span class="session-date" id="session-date"></span><button class="text-button no-print" id="new-session">+ Start Audit</button></div>
+      <div class="session-bar"><div class="session-indicator" aria-hidden="true"></div><label for="session-select">Current Audit</label><select id="session-select" aria-label="Current audit"></select><span class="tag" id="session-status">Active</span><span class="session-date" id="session-date"></span><button class="text-button no-print" id="new-session">+ Start Audit</button><button class="text-button clear-counts no-print" id="clear-audit-counts" type="button">Clear audit counts</button></div>
       <p class="print-heading" id="print-heading"></p>
       <section class="stats-grid" aria-label="Current audit statistics">
         <article class="stat-card"><div class="stat-label">Locations audited <span aria-hidden="true">▦</span></div><strong id="metric-locations">0</strong><p>Locations counted in this audit</p></article>
@@ -51,7 +51,7 @@
         <div id="empty-state" class="empty-state"><div aria-hidden="true" class="empty-icon">▤</div><h3>No counts recorded.</h3><p>Enter a location and save a count, or load sample data to try the tool.</p><button id="load-demo" class="button secondary no-print">Load sample data</button></div><div class="table-footer"><p id="results-label">0 counts in this audit</p><div class="pagination no-print"><button class="text-button" id="prev-page">Previous</button><span id="page-label">Page 1 of 1</span><button class="text-button" id="next-page">Next</button></div></div>
       </section>
       <section class="brand-banner no-print"><img src="assets/inventory-audit-cover.webp" width="220" height="124" alt="Approved Inventory Audit by Norvak warehouse artwork" loading="lazy"><div><p class="eyebrow">BUILT FROM REAL EXPERIENCE</p><h2>Precision meets a better workflow.</h2><p>Independent software by Norvak Web. Made to make work simpler.</p></div><span class="banner-version">INVENTORY AUDIT <b>V2.0</b></span></section>
-      <footer><p>Inventory Audit <span>by Norvak</span> <span class="footer-divider">/</span> v2.0.2</p><p>Browser-local data · No automatic device sync <button id="footer-data" class="text-button no-print">Manage backups</button></p></footer>
+      <footer><p>Inventory Audit <span>by Norvak</span> <span class="footer-divider">/</span> v2.0.3</p><p>Browser-local data · No automatic device sync <button id="footer-data" class="text-button no-print">Manage backups</button></p></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" hidden></div>

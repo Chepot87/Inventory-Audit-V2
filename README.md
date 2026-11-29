@@ -1,6 +1,6 @@
 # Inventory Audit by Norvak
 
-**Inventory Audit V2 · v2.0.2**
+**Inventory Audit V2 · v2.0.3**
 
 A focused, browser-local inventory auditing application by **Norvak Web**. Capture counts, identify shortages and overages, organize audits, and export clear reports. Built from inventory control and quality assurance experience, with a straightforward interface for repetitive auditing.
 
@@ -19,6 +19,7 @@ A focused, browser-local inventory auditing application by **Norvak Web**. Captu
 - Search location, barcode and notes; combine status and inclusive local date filters.
 - Sort by timestamp, location, barcode, physical quantity, system quantity or difference. Display 25 results per page.
 - Excel (.xlsx), CSV export and print reports include **every filtered result**, across all pages. Excel contains an **Count Log** sheet and a **Summary** sheet for the exported selection. Dashboard statistics always cover the entire active session.
+- Visible **Clear audit counts** shortcut beside **Start Audit**, also available in **Data & backups**. Both require typing `CLEAR` and only remove the selected audit’s counts and draft. Archived audits must be reopened first.
 - Full JSON backup and validated restore, with explicit replacement confirmation and a download of the previous data.
 - Opt-in fictional demo inventory, stored in its own session.
 - Keyboard navigation, visible focus, labeled inputs, live notifications, native modal dialogs and reduced-motion support.

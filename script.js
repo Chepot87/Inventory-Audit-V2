@@ -96,6 +96,8 @@ function render() {
   $('session-count').textContent = state.sessions.length;
   $('session-status').textContent = current.archived ? 'Archived' : 'Active';
   $('session-date').textContent = `Opened ${humanDate(current.createdAt)}`;
+  $('clear-audit-counts').disabled = current.archived;
+  $('clear-audit-counts').title = current.archived ? 'Reopen this audit to clear its counts.' : 'Clear all saved counts in this audit. The audit name stays.';
   const m = metrics(sessionRecords());
   for (const key of ['locations', 'total', 'matches', 'discrepancies', 'shortage', 'overage']) $('metric-' + key).textContent = fmt(m[key]);
   $('metric-rate').textContent = m.rate === null ? '—' : `${Number(m.rate.toFixed(1))}%`;
@@ -303,6 +305,18 @@ function showSessions() {
   }
   openDialog('Audits', content);
 }
+async function clearAuditCounts() {
+  const current = session();
+  if (current.archived) throw new Error('Reopen this audit before clearing its counts.');
+  const id = current.id;
+  const count = state.records.filter(r => r.sessionId === id).length;
+  if (!await confirmAction('Clear all counts in this audit?', `Delete all ${count} counts and the draft in “${current.name}”? Keep a backup if you may need them.`, 'Clear audit counts', true, 'CLEAR')) return;
+  commit(next => {
+    next.records = next.records.filter(r => r.sessionId !== id);
+    if (next.activeSessionId === id) next.draft = emptyDraft();
+  });
+  notify('Current audit counts cleared.');
+}
 function showData() {
   const content = el('div');
   const storage = el('section', undefined, 'data-section');
@@ -332,10 +346,7 @@ function showData() {
   const danger = el('section', undefined, 'danger-zone');
   danger.append(el('h3', 'Clear this audit’s counts'), el('p', `Remove all saved counts in “${session().name}”. Other audits and the original ICQA Tool are unaffected. This cannot be undone. Download a backup first.`));
   const clear = el('button', 'Clear audit counts', 'button danger'); clear.disabled = session().archived;
-  clear.addEventListener('click', run(async () => {
-    if (!await confirmAction('Clear all counts in this audit?', `Delete all ${sessionRecords().length} counts and the draft in “${session().name}”? Keep a backup if you may need them.`, 'Clear history', true, 'CLEAR')) return;
-    commit(next => { next.records = next.records.filter(r => r.sessionId !== next.activeSessionId); next.draft = emptyDraft(); }); notify('Current audit counts cleared.');
-  }));
+  clear.addEventListener('click', run(clearAuditCounts));
   danger.append(clear); content.append(storage, restore, demo, danger); openDialog('Data & backups', content);
 }
 async function loadDemo() {
@@ -356,6 +367,7 @@ for (const id of ['guide-nav', 'help-button']) $(id).addEventListener('click', s
 for (const id of ['data-nav', 'footer-data']) $(id).addEventListener('click', showData);
 $('sessions-nav').addEventListener('click', showSessions);
 $('new-session').addEventListener('click', () => sessionNameDialog());
+$('clear-audit-counts').addEventListener('click', run(clearAuditCounts));
 $('load-demo').addEventListener('click', run(loadDemo));
 for (const id of ['search', 'status-filter', 'date-from', 'date-to']) $(id).addEventListener('input', () => { page = 1; renderRecords(); });
 $('reset-filters').addEventListener('click', () => { resetFilters(); renderRecords(); });

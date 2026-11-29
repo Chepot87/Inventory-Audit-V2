@@ -31,7 +31,7 @@ export function buildAuditWorkbook(XLSX, records, sessions, sessionName, exporte
   data['!autofilter'] = { ref: `A1:J${rows.length}` };
   const m = metrics(records);
   const summary = XLSX.utils.aoa_to_sheet([
-    ['Inventory Audit by Norvak', 'v2.0.2'],
+    ['Inventory Audit by Norvak', 'v2.0.3'],
     ['Audit', sessionName],
     ['Exported at (ISO)', exportedAt],
     ['Scope', 'Filtered counts in the selected audit'],
