@@ -35,3 +35,21 @@ th,.status-badge,.timestamp,.date-label,.pagination span,.table-footer>p,.rate-n
 @media(max-width:800px){.topbar{height:auto;min-height:64px;flex-wrap:wrap;padding-block:10px;gap:8px 12px}.language-control>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.language-control select{width:142px}.topbar .save-state{order:4;flex-basis:100%;text-align:right}.session-bar{flex-wrap:wrap}}
 @media print{@page{size:landscape;margin:12mm}:root{color-scheme:light}body{font-family:Arial,sans-serif;font-size:10pt;background:white!important;color:black!important}.no-print,.sidebar,.topbar,.entry-panel,.heading-actions,.session-bar,.brand-banner,.toast,dialog,#storage-alert,#empty-state,.filter-bar,.pagination{display:none!important}.app-shell{margin:0}main{padding:0;max-width:none}.page-heading{margin:0 0 12px}.eyebrow{color:#444}h1{font-size:22pt;color:black}h1 span{color:#164d2a}.page-heading p{color:#333}.stats-grid{grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.stat-card,.panel{background:white;border-color:#aaa;border-radius:0;box-shadow:none}.stat-card{padding:8px}.stat-card>strong{font-size:19pt}.stat-card p,.stat-label{font-size:8pt;color:#333}.stat-label span{display:none}.workspace-grid{display:block;margin-bottom:12px}.health-panel .panel-heading,.match-ring,.rate-note,.micro-note{display:none}.health-content{display:block;padding:8px}.unit-stats{display:flex;flex-direction:row;gap:35px;padding:0;border:0}.unit-stats>div{gap:10px}.unit-stats strong,.unit-stats span{color:black;font-size:9pt}.records-panel .panel-heading{padding:10px}.records-panel .panel-heading h2{font-size:12pt}.table-scroll{overflow:visible}table{min-width:0;font-size:8pt;width:100%}th,td{padding:7px!important;color:black!important;border-bottom:1px solid #aaa!important;font-size:8pt!important}th{background:#eee}th button{color:black}th button span{display:none}.status-badge{background:transparent!important;color:black!important;min-width:0;padding:0;font-size:8pt}.note-cell{max-width:240px;min-width:0}.timestamp time span{color:#333}.table-footer{padding:8px}.print-heading{display:block;color:#222;font-size:9pt}.count-pill{background:transparent;color:black}tr{break-inside:avoid}thead{display:table-header-group}footer{font-size:8pt;color:#333}.stat-card>p,footer p,footer span,.table-footer p{color:#333}}
 
+
+/* High-contrast audit entry fields */
+#audit-form input {
+  color-scheme: light;
+  background: #fff;
+  color: #000;
+  border-color: #929b96;
+  caret-color: #000;
+}
+#audit-form input::placeholder {
+  color: #626b66;
+  opacity: 1;
+}
+#audit-form input:focus {
+  border-color: var(--green);
+  outline: 3px solid var(--green);
+  outline-offset: 1px;
+}
