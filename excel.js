@@ -21,7 +21,7 @@ export function loadExcelEngine() {
 
 export function buildAuditWorkbook(XLSX, records, sessions, sessionName, exportedAt = new Date().toISOString()) {
   const names = new Map(sessions.map(s => [s.id, s.name]));
-  const headings = ['Session', 'Created at (ISO)', 'Updated at (ISO)', 'Location', 'UPC / barcode', 'Physical', 'System', 'Discrepancy', 'Status', 'Notes'];
+  const headings = ['Audit', 'Created at (ISO)', 'Updated at (ISO)', 'Location', 'UPC / barcode', 'Physical Qty', 'System Qty', 'Difference', 'Status', 'Notes'];
   const rows = [headings, ...records.map(r => [names.get(r.sessionId) || '', r.createdAt, r.updatedAt,
     r.location, r.upc, r.found, r.expected, discrepancy(r), statusOf(r), r.notes])];
   // Plain strings become text cells, including formula-leading notes and barcode
@@ -31,21 +31,21 @@ export function buildAuditWorkbook(XLSX, records, sessions, sessionName, exporte
   data['!autofilter'] = { ref: `A1:J${rows.length}` };
   const m = metrics(records);
   const summary = XLSX.utils.aoa_to_sheet([
-    ['Inventory Audit by Norvak', 'v2.0.1'],
-    ['Audit session', sessionName],
+    ['Inventory Audit by Norvak', 'v2.0.2'],
+    ['Audit', sessionName],
     ['Exported at (ISO)', exportedAt],
-    ['Scope', 'Filtered records in the selected session'],
-    ['Locations audited', m.locations], ['Audit records', m.total],
-    ['Matching records', m.matches], ['Records with discrepancies', m.discrepancies],
+    ['Scope', 'Filtered counts in the selected audit'],
+    ['Locations audited', m.locations], ['Total counts', m.total],
+    ['Matching counts', m.matches], ['Counts with differences', m.discrepancies],
     ['Shortage units', m.shortage], ['Overage units', m.overage],
-    ['Match rate', m.rate === null ? 'No records' : m.rate / 100],
-    ['How to read this report', 'Recounts are separate records. Summary metrics cover only the exported selection.'],
+    ['Match rate', m.rate === null ? 'No counts' : m.rate / 100],
+    ['How to read this report', 'Recounts are separate counts. Summary metrics cover only the exported selection.'],
     ['Privacy', 'This file was generated in your browser. It was not automatically uploaded or synchronized.']
   ]);
   if (m.rate !== null) summary.B11.z = '0.0%';
   summary['!cols'] = [{ wch: 30 }, { wch: 95 }];
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, data, 'Audit records');
+  XLSX.utils.book_append_sheet(workbook, data, 'Count Log');
   XLSX.utils.book_append_sheet(workbook, summary, 'Summary');
   workbook.Props = { Title: 'Inventory Audit by Norvak', Author: 'Norvak Web', Subject: 'Inventory audit report' };
   return workbook;

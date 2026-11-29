@@ -1,8 +1,8 @@
 # Inventory Audit by Norvak
 
-**Inventory Audit V2 · v2.0.1**
+**Inventory Audit V2 · v2.0.2**
 
-A focused, browser-local inventory auditing application by **Norvak Web**. Capture counts, identify shortages and overages, organize audit sessions, and export clear reports. Built from inventory control and quality assurance experience, with a straightforward interface for repetitive auditing.
+A focused, browser-local inventory auditing application by **Norvak Web**. Capture counts, identify shortages and overages, organize audits, and export clear reports. Built from inventory control and quality assurance experience, with a straightforward interface for repetitive auditing.
 
 **Live application:** [Inventory Audit V2](https://chepot87.github.io/Inventory-Audit-V2/) · **[Source repository](https://github.com/Chepot87/Inventory-Audit-V2)**
 
@@ -13,12 +13,12 @@ A focused, browser-local inventory auditing application by **Norvak Web**. Captu
 - Dark, responsive Norvak dashboard with existing Norvak branding and approved artwork.
 - Multiple barcodes per location, zero quantities, notes, creation timestamps and edit timestamps.
 - Physical minus system discrepancy calculation, with labeled matching, shortage and overage states.
-- Create, switch, rename, archive and reopen audit sessions.
+- Create, switch, rename, archive and reopen audits.
 - Edit records and confirm individual deletion or session history clearing.
 - Automatically saved audit data and entry drafts. Keep the location after saving to speed up the next scan.
 - Search location, barcode and notes; combine status and inclusive local date filters.
 - Sort by timestamp, location, barcode, physical quantity, system quantity or difference. Display 25 results per page.
-- Excel (.xlsx), CSV export and print reports include **every filtered result**, across all pages. Excel contains an **Audit records** sheet and a **Summary** sheet for the exported selection. Dashboard statistics always cover the entire active session.
+- Excel (.xlsx), CSV export and print reports include **every filtered result**, across all pages. Excel contains an **Count Log** sheet and a **Summary** sheet for the exported selection. Dashboard statistics always cover the entire active session.
 - Full JSON backup and validated restore, with explicit replacement confirmation and a download of the previous data.
 - Opt-in fictional demo inventory, stored in its own session.
 - Keyboard navigation, visible focus, labeled inputs, live notifications, native modal dialogs and reduced-motion support.
@@ -26,10 +26,10 @@ A focused, browser-local inventory auditing application by **Norvak Web**. Captu
 
 ## Usage
 
-1. Choose an audit session, or use **New session** to create one for an area, shift or audit.
+1. Choose an audit, or use **Start Audit** to create one for an area, shift or audit.
 2. Enter a location. Scan or type a UPC / barcode, then physical and system quantities. Zero is valid. Every entry must be complete; blanks are never silently converted to zero.
 3. Use **Add another UPC** to capture more items in that location. A batch can contain up to 40 barcodes. Saving is all-or-nothing if an entry is invalid.
-4. Press **Save audit**. The location stays filled; focus returns to barcode entry.
+4. Press **Save Counts**. The location stays filled; focus returns to barcode entry.
 5. Search, filter and sort audit records. Use row actions to edit or delete. Archive sessions when finished, then reopen them when changes are needed.
 6. Choose **Export report → Export Excel (.xlsx)** for an Excel workbook, or **Download CSV** for a CSV file. To use the Excel file in Google Sheets, open a spreadsheet and choose **File → Import → Upload**, then select the downloaded file. Print is also available. Download a JSON backup regularly from **Data & backups**.
 
@@ -44,12 +44,12 @@ Opening a downloaded file uses the app assigned to that file type on the device.
 | Metric | Definition within the active session |
 | --- | --- |
 | Locations audited | Unique location identifiers, normalized to uppercase |
-| Audit records | Number of saved counts |
-| Matching records | Physical quantity equals system quantity |
-| Discrepancies | Number of records where the quantities differ |
+| Total counts | Number of saved counts |
+| Matching counts | Physical quantity equals system quantity |
+| Counts with differences | Number of records where the quantities differ |
 | Shortage units | Sum of `max(system − physical, 0)` |
 | Overage units | Sum of `max(physical − system, 0)` |
-| Match rate | Matching records ÷ all records × 100; no rate for an empty session |
+| Match rate | Matching counts ÷ all counts × 100; no rate for an empty session |
 
 Recounts are separate records, even when location and barcode repeat. These metrics describe audit records; they do **not** estimate warehouse stock, unique SKUs, financial loss, inventory value or overall inventory accuracy.
 

@@ -79,6 +79,6 @@ test('CSV escapes quotes, commas, newlines and formula prefixes', () => {
 test('CSV export contains structured data and UTC timestamps', () => {
   const { records, session } = demoSession(); records[0].notes = '=HYPERLINK("evil")'; session.name = '@untrusted';
   const csv = toCSV(records, [session]);
-  assert.ok(csv.startsWith('\uFEFF"Session"')); assert.ok(csv.includes('"\'@untrusted"')); assert.ok(csv.includes('"\'=HYPERLINK(""evil"")"'));
+  assert.ok(csv.startsWith('\uFEFF"Audit"')); assert.ok(csv.includes('"\'@untrusted"')); assert.ok(csv.includes('"\'=HYPERLINK(""evil"")"'));
   assert.ok(csv.includes('"\'000001234501"')); assert.ok(csv.includes('"-4"')); assert.ok(csv.includes(records[0].createdAt));
 });

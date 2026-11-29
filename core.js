@@ -11,7 +11,7 @@ export const hasDraft = d => Boolean(d.editingId || d.entries.some(e => Object.v
 export function initialState() {
   const id = newId();
   return { schemaVersion: VERSION, revision: 0, activeSessionId: id,
-    sessions: [{ id, name: 'My first audit', createdAt: new Date().toISOString(), archived: false }],
+    sessions: [{ id, name: 'Location Audit', createdAt: new Date().toISOString(), archived: false }],
     records: [], draft: emptyDraft() };
 }
 export function textValue(value, label, max, required = true) {
@@ -73,13 +73,13 @@ export function validateState(input) {
   if (!input || input.schemaVersion !== VERSION || !Array.isArray(input.sessions) || !Array.isArray(input.records) ||
     !input.sessions.length || input.sessions.length > MAX_SESSIONS || input.records.length > MAX_RECORDS) throw new Error('This is not a supported Inventory Audit V2 backup.');
   const sessions = input.sessions.map(s => {
-    if (!s || typeof s.archived !== 'boolean') throw new Error('Invalid session.');
-    return { id: validId(s.id), name: textValue(s.name, 'Session name', 80), createdAt: validDate(s.createdAt), archived: s.archived };
+    if (!s || typeof s.archived !== 'boolean') throw new Error('Invalid audit.');
+    return { id: validId(s.id), name: textValue(s.name === 'My first audit' ? 'Location Audit' : s.name, 'Audit name', 80), createdAt: validDate(s.createdAt), archived: s.archived };
   });
   const ids = new Set(sessions.map(s => s.id));
-  if (ids.size !== sessions.length || !ids.has(input.activeSessionId)) throw new Error('Invalid or duplicate session identifiers.');
+  if (ids.size !== sessions.length || !ids.has(input.activeSessionId)) throw new Error('Invalid or duplicate audit identifiers.');
   const records = input.records.map(r => {
-    if (!r || !ids.has(r.sessionId)) throw new Error('A record references an unknown session.');
+    if (!r || !ids.has(r.sessionId)) throw new Error('A count references an unknown audit.');
     return { id: validId(r.id), sessionId: r.sessionId, ...validateEntry(r, r.location), createdAt: validDate(r.createdAt), updatedAt: validDate(r.updatedAt) };
   });
   if (new Set(records.map(r => r.id)).size !== records.length) throw new Error('Duplicate record identifiers.');
@@ -99,11 +99,11 @@ export function csvCell(value, forceText = false) {
 }
 export function toCSV(records, sessions) {
   const names = new Map(sessions.map(s => [s.id, s.name]));
-  const header = ['Session', 'Created at (ISO)', 'Updated at (ISO)', 'Location', 'UPC / barcode', 'Physical', 'System', 'Discrepancy', 'Status', 'Notes'];
+  const header = ['Audit', 'Created at (ISO)', 'Updated at (ISO)', 'Location', 'UPC / barcode', 'Physical Qty', 'System Qty', 'Difference', 'Status', 'Notes'];
   return '\uFEFF' + [header.map(v => csvCell(v)).join(','), ...records.map(r => [csvCell(names.get(r.sessionId)), csvCell(r.createdAt), csvCell(r.updatedAt), csvCell(r.location), csvCell(r.upc, true), csvCell(r.found), csvCell(r.expected), csvCell(discrepancy(r)), csvCell(statusOf(r)), csvCell(r.notes)].join(','))].join('\r\n');
 }
 export function demoSession() {
   const id = newId(), now = new Date().toISOString();
   const items = [['DEMO-A01','000001234501',24,24,'Fictional notebooks'],['DEMO-A01','000001234502',8,12,'Fictional pens. Recount requested.'],['DEMO-A02','000001234503',18,16,'Fictional folders'],['DEMO-B01','000001234504',0,3,'Fictional labels. Empty bin.'],['DEMO-B02','000001234505',10,10,'Fictional tape'],['DEMO-C01','000001234506',36,36,'Fictional envelopes']];
-  return { session: { id, name: 'Demo · fictional inventory', createdAt: now, archived: false }, records: items.map(([location, upc, found, expected, notes]) => ({ id: newId(), sessionId: id, location, upc, found, expected, notes, createdAt: now, updatedAt: now })) };
+  return { session: { id, name: 'Sample Audit - Fictional Data', createdAt: now, archived: false }, records: items.map(([location, upc, found, expected, notes]) => ({ id: newId(), sessionId: id, location, upc, found, expected, notes, createdAt: now, updatedAt: now })) };
 }

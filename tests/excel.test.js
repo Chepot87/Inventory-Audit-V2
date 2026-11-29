@@ -26,7 +26,7 @@ test('Excel retains leading zeros and formula-leading values as text cells', () 
   const { records, session } = demoSession();
   records[0].notes = '=HYPERLINK("example")'; session.name = '@fictional';
   const workbook = buildAuditWorkbook(XLSX, records, [session], session.name);
-  const sheet = workbook.Sheets['Audit records'];
+  const sheet = workbook.Sheets['Count Log'];
   assert.equal(sheet.E2.t, 's'); assert.equal(sheet.E2.v, '000001234501');
   assert.equal(sheet.A2.t, 's'); assert.equal(sheet.J2.t, 's');
   assert.equal(sheet.J2.v, '=HYPERLINK("example")'); assert.equal(sheet.J2.f, undefined);
@@ -37,8 +37,8 @@ test('actual XLSX bytes round-trip quantities, text, Unicode and summary', () =>
   const bytes = XLSX.write(buildAuditWorkbook(XLSX, records, [session], session.name), { bookType:'xlsx', type:'array', compression:true });
   assert.equal(Buffer.from(bytes).subarray(0, 2).toString(), 'PK');
   const restored = XLSX.read(bytes, { type:'array' });
-  assert.equal(restored.SheetNames.join(','), 'Audit records,Summary');
-  const data = restored.Sheets['Audit records'], summary = restored.Sheets.Summary;
+  assert.equal(restored.SheetNames.join(','), 'Count Log,Summary');
+  const data = restored.Sheets['Count Log'], summary = restored.Sheets.Summary;
   assert.equal(data.E2.v, records[0].upc); assert.equal(data.J2.v, records[0].notes);
   assert.equal(data.F5.v, 0); assert.equal(data.H3.v, -4);
   assert.equal(data['!autofilter'].ref, 'A1:J7');
@@ -55,7 +55,7 @@ test('filtered export summary counts only the exported selection', () => {
   const { records, session } = demoSession();
   const selection = selectRecords(records, { status:'shortage', sessionId:session.id });
   const workbook = buildAuditWorkbook(XLSX, selection, [session], session.name);
-  assert.equal(workbook.Sheets['Audit records']['!ref'], 'A1:J3');
+  assert.equal(workbook.Sheets['Count Log']['!ref'], 'A1:J3');
   assert.equal(workbook.Sheets.Summary.B6.v, 2); assert.equal(workbook.Sheets.Summary.B9.v, 7);
   assert.equal(workbook.Sheets.Summary.B10.v, 0); assert.equal(workbook.Sheets.Summary.B11.v, 0);
 });
