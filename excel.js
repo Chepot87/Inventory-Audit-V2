@@ -1,4 +1,5 @@
-import { discrepancy, statusOf, metrics } from './core.js';
+import { t, statusLabel } from './i18n.js';
+import { discrepancy, statusOf, metrics } from './core.js?v=2.1.0';
 
 // SheetJS is vendored and loaded only when an Excel export is requested.
 let enginePromise;
@@ -12,7 +13,7 @@ export function loadExcelEngine() {
     script.onerror = fail;
     function fail() {
       script.remove(); enginePromise = undefined;
-      reject(new Error('Excel export could not load. Please try again, or download CSV.'));
+      reject(new Error(t('Excel export could not load. Please try again, or download CSV.')));
     }
     document.head.append(script);
   });
@@ -21,9 +22,9 @@ export function loadExcelEngine() {
 
 export function buildAuditWorkbook(XLSX, records, sessions, sessionName, exportedAt = new Date().toISOString()) {
   const names = new Map(sessions.map(s => [s.id, s.name]));
-  const headings = ['Audit', 'Created at (ISO)', 'Updated at (ISO)', 'Location', 'UPC / barcode', 'Physical Qty', 'System Qty', 'Difference', 'Status', 'Notes'];
+  const headings = [t('Audit'), t('Created at (ISO)'), t('Updated at (ISO)'), t('Location'), t('UPC / barcode'), t('Physical Qty'), t('System Qty'), t('Difference'), t('Status'), t('Notes')];
   const rows = [headings, ...records.map(r => [names.get(r.sessionId) || '', r.createdAt, r.updatedAt,
-    r.location, r.upc, r.found, r.expected, discrepancy(r), statusOf(r), r.notes])];
+    r.location, r.upc, r.found, r.expected, discrepancy(r), statusLabel(statusOf(r)), r.notes])];
   // Plain strings become text cells, including formula-leading notes and barcode
   // leading zeros. Only counts and differences become numeric cells. No formulas.
   const data = XLSX.utils.aoa_to_sheet(rows);
@@ -31,22 +32,23 @@ export function buildAuditWorkbook(XLSX, records, sessions, sessionName, exporte
   data['!autofilter'] = { ref: `A1:J${rows.length}` };
   const m = metrics(records);
   const summary = XLSX.utils.aoa_to_sheet([
-    ['Inventory Audit by Norvak', 'v2.0.3'],
-    ['Audit', sessionName],
-    ['Exported at (ISO)', exportedAt],
-    ['Scope', 'Filtered counts in the selected audit'],
-    ['Locations audited', m.locations], ['Total counts', m.total],
-    ['Matching counts', m.matches], ['Counts with differences', m.discrepancies],
-    ['Shortage units', m.shortage], ['Overage units', m.overage],
-    ['Match rate', m.rate === null ? 'No counts' : m.rate / 100],
-    ['How to read this report', 'Recounts are separate counts. Summary metrics cover only the exported selection.'],
-    ['Privacy', 'This file was generated in your browser. It was not automatically uploaded or synchronized.']
+    ['Inventory Audit by Norvak', 'v2.1.0'],
+    [t('Audit'), sessionName],
+    [t('Exported at (ISO)'), exportedAt],
+    [t('Scope'), t('Filtered counts in the selected audit')],
+    [t('Locations audited'), m.locations], [t('Total counts'), m.total],
+    [t('Matching counts'), m.matches], [t('Counts with differences'), m.discrepancies],
+    [t('Shortage units'), m.shortage], [t('Overage units'), m.overage],
+    [t('Match rate'), m.rate === null ? t('No counts') : m.rate / 100],
+    [t('How to read this report'), t('Recounts are separate counts. Summary metrics cover only the exported selection.')],
+    [t('Privacy'), t('This file was generated in your browser. It was not automatically uploaded or synchronized.')]
   ]);
   if (m.rate !== null) summary.B11.z = '0.0%';
   summary['!cols'] = [{ wch: 30 }, { wch: 95 }];
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, data, 'Count Log');
-  XLSX.utils.book_append_sheet(workbook, summary, 'Summary');
-  workbook.Props = { Title: 'Inventory Audit by Norvak', Author: 'Norvak Web', Subject: 'Inventory audit report' };
+  XLSX.utils.book_append_sheet(workbook, data, t('Count Log'));
+  XLSX.utils.book_append_sheet(workbook, summary, t('Summary'));
+  workbook.Props = { Title: 'Inventory Audit by Norvak', Author: 'Norvak Web', Subject: t('Inventory audit report') };
   return workbook;
 }
+

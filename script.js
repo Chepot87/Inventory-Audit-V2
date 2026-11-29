@@ -1,24 +1,32 @@
-import { STORAGE_KEY, MAX_RECORDS, MAX_SESSIONS, newId, emptyDraft, emptyEntry, hasDraft, initialState, validateEntry, validateState, textValue, quantity, discrepancy, statusOf, metrics, selectRecords, localDate, toCSV, demoSession } from './core.js';
-import { loadExcelEngine, buildAuditWorkbook } from './excel.js';
+import { t, getLanguage, setLanguage, restoreLanguage, saveLanguage, bindStaticTranslations, translateFragment, formatNumber, formatDate, formatTime, formatDateTime } from './i18n.js';
+import { STORAGE_KEY, MAX_RECORDS, MAX_SESSIONS, newId, emptyDraft, emptyEntry, hasDraft, initialState, validateEntry, validateState, textValue, quantity, discrepancy, statusOf, metrics, selectRecords, localDate, toCSV, demoSession } from './core.js?v=2.1.0';
+import { loadExcelEngine, buildAuditWorkbook } from './excel.js?v=2.1.0';
 
 const $ = id => document.getElementById(id);
+try { restoreLanguage(localStorage); } catch { setLanguage('en'); }
+const applyStaticLanguage = bindStaticTranslations(document);
+document.documentElement.lang = getLanguage();
+applyStaticLanguage();
+$('language-select').value = getLanguage();
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
 };
-const fmt = n => n.toLocaleString();
+const fmt = formatNumber;
 const session = () => state.sessions.find(s => s.id === state.activeSessionId);
 const sessionRecords = () => state.records.filter(r => r.sessionId === state.activeSessionId);
-const humanDate = value => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const humanDate = formatDate;
 let state, lastStored = null, blocked = false, saved = true, fatalStorage = false, toastTimer, page = 1;
 let sort = 'createdAt', direction = 'desc', pendingConfirmation = null;
 const PAGE_SIZE = 25;
+let storageIssue = null, lastSavedAt = null;
 
 function storageAlert(message) {
-  $('storage-alert').replaceChildren(el('span', message));
-  const reload = el('button', 'Reload latest data', 'button secondary');
+  storageIssue = message;
+  $('storage-alert').replaceChildren(el('span', t(message)));
+  const reload = el('button', t('Reload latest data'), 'button secondary');
   reload.type = 'button';
   reload.addEventListener('click', () => {
     if (!saved || (blocked && !fatalStorage)) download(JSON.stringify(state, null, 2), `inventory-audit-unsaved-${localDate(new Date())}.json`, 'application/json');
@@ -26,7 +34,7 @@ function storageAlert(message) {
   });
   $('storage-alert').append(reload);
   $('storage-alert').hidden = false;
-  $('save-state').textContent = '⚠ Saving needs attention';
+  $('save-state').textContent = t('⚠ Saving needs attention');
   $('save-state').style.color = 'var(--amber)';
 }
 try {
@@ -37,11 +45,11 @@ try {
   storageAlert('Saved data could not be read. Existing storage has been left intact. Use Data & backups to download recovery data or restore a valid V2 backup.');
 }
 function persist(next, { recovery = false } = {}) {
-  if (blocked && !recovery) throw new Error('Saving is paused. Back up your data, then reload the latest data or restore a valid backup.');
+  if (blocked && !recovery) throw new Error(t('Saving is paused. Back up your data, then reload the latest data or restore a valid backup.'));
   if (localStorage.getItem(STORAGE_KEY) !== lastStored && !recovery) {
     blocked = true;
     storageAlert('Another tab changed this audit. Saving is paused to protect both copies. Reload to continue; an unsaved draft will be downloaded first.');
-    throw new Error('Another tab changed the data. Reload before saving.');
+    throw new Error(t('Another tab changed the data. Reload before saving.'));
   }
   const candidate = { ...next, revision: next.revision + 1 };
   const raw = JSON.stringify(candidate);
@@ -49,11 +57,12 @@ function persist(next, { recovery = false } = {}) {
   catch {
     saved = false;
     storageAlert('This browser could not save your data. Storage may be full or unavailable. Export a backup before leaving this page, then free browser storage or try another browser.');
-    throw new Error('Could not save. Your audit has not been added. Keep this page open and download a backup.');
+    throw new Error(t('Could not save. Your audit has not been added. Keep this page open and download a backup.'));
   }
   state = candidate; lastStored = raw; saved = true;
-  if (recovery) { blocked = false; fatalStorage = false; $('storage-alert').hidden = true; }
-  $('save-state').textContent = `✓ Saved in this browser · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  if (recovery) { blocked = false; fatalStorage = false; storageIssue = null; $('storage-alert').hidden = true; }
+  lastSavedAt = new Date();
+  $('save-state').textContent = t('✓ Saved in this browser · {time}', { time: formatTime(lastSavedAt) });
   $('save-state').style.color = '';
 }
 function commit(change, options) {
@@ -69,7 +78,7 @@ function notify(message, error = false) {
   $('toast').hidden = false;
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, error ? 8500 : 4500);
 }
-const run = fn => async (...args) => { try { await fn(...args); } catch (error) { notify(error.message || 'Something went wrong. Your data has not been changed.', true); } };
+const run = fn => async (...args) => { try { await fn(...args); } catch (error) { notify(error.message || t('Something went wrong. Your data has not been changed.'), true); } };
 function download(content, filename, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = el('a'); a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
@@ -77,7 +86,7 @@ function download(content, filename, type) {
 }
 function backup() {
   download(JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2), `inventory-audit-v2-${localDate(new Date())}.json`, 'application/json');
-  notify('Backup downloaded. Keep it somewhere safe.');
+  notify(t('Backup downloaded. Keep it somewhere safe.'));
 }
 function getFilters() {
   return { sessionId: state.activeSessionId, search: $('search').value, status: $('status-filter').value,
@@ -90,19 +99,19 @@ function resetFilters() {
 function render() {
   const current = session();
   $('session-select').replaceChildren(...state.sessions.map(s => {
-    const option = el('option', s.name + (s.archived ? ' · archived' : ''));
+    const option = el('option', s.name + (s.archived ? t(' · archived') : ''));
     option.value = s.id; option.selected = s.id === state.activeSessionId; return option;
   }));
   $('session-count').textContent = state.sessions.length;
-  $('session-status').textContent = current.archived ? 'Archived' : 'Active';
-  $('session-date').textContent = `Opened ${humanDate(current.createdAt)}`;
+  $('session-status').textContent = current.archived ? t('Archived') : t('Active');
+  $('session-date').textContent = t('Opened {date}', { date: humanDate(current.createdAt) });
   $('clear-audit-counts').disabled = current.archived;
-  $('clear-audit-counts').title = current.archived ? 'Reopen this audit to clear its counts.' : 'Clear all saved counts in this audit. The audit name stays.';
+  $('clear-audit-counts').title = current.archived ? t('Reopen this audit to clear its counts.') : t('Clear all saved counts in this audit. The audit name stays.');
   const m = metrics(sessionRecords());
   for (const key of ['locations', 'total', 'matches', 'discrepancies', 'shortage', 'overage']) $('metric-' + key).textContent = fmt(m[key]);
-  $('metric-rate').textContent = m.rate === null ? '—' : `${Number(m.rate.toFixed(1))}%`;
+  $('metric-rate').textContent = m.rate === null ? '—' : `${fmt(Number(m.rate.toFixed(1)))}%`;
   $('match-ring').style.setProperty('--rate', `${m.rate ?? 0}%`);
-  $('match-ring').setAttribute('aria-label', m.rate === null ? 'No counts yet' : `${Number(m.rate.toFixed(1))} percent of counts match`);
+  $('match-ring').setAttribute('aria-label', m.rate === null ? t('No counts yet') : t('{rate} percent of counts match', { rate: fmt(Number(m.rate.toFixed(1))) }));
   renderDraft(); renderRecords();
 }
 function renderDraft() {
@@ -110,30 +119,31 @@ function renderDraft() {
   $('entry-rows').replaceChildren();
   state.draft.entries.forEach((entry, index) => {
     const row = $('entry-template').content.firstElementChild.cloneNode(true);
-    row.querySelector('legend').textContent = `Barcode entry ${index + 1}`;
+    translateFragment(row);
+    row.querySelector('legend').textContent = t('Barcode entry {number}', { number: index + 1 });
     for (const field of ['upc', 'found', 'expected', 'notes']) row.querySelector('.' + field).value = entry[field];
     row.querySelector('.remove-entry').disabled = state.draft.entries.length === 1 || Boolean(state.draft.editingId);
-    row.querySelector('.remove-entry').setAttribute('aria-label', `Remove barcode entry ${index + 1}`);
+    row.querySelector('.remove-entry').setAttribute('aria-label', t('Remove barcode entry {number}', { number: index + 1 }));
     row.querySelector('.remove-entry').addEventListener('click', run(async () => {
-      if (Object.values(state.draft.entries[index]).some(Boolean) && !await confirmAction('Remove this barcode entry?', 'This removes this unsaved entry from your draft.', 'Remove entry', true)) return;
+      if (Object.values(state.draft.entries[index]).some(Boolean) && !await confirmAction(t('Remove this barcode entry?'), t('This removes this unsaved entry from your draft.'), t('Remove entry'), true)) return;
       commit(next => next.draft.entries.splice(index, 1));
     }));
     row.addEventListener('input', () => { captureDraft(); updateDifference(row); });
     $('entry-rows').append(row); updateDifference(row);
   });
   const editing = Boolean(state.draft.editingId);
-  $('entry-title').textContent = editing ? 'Edit Count' : 'Enter Counts';
-  $('save-records').textContent = editing ? 'Save changes' : '+ Save Counts';
+  $('entry-title').textContent = editing ? t('Edit Count') : t('Enter Counts');
+  $('save-records').textContent = editing ? t('Save changes') : t('+ Save Counts');
   $('add-upc').hidden = editing;
   $('cancel-edit').hidden = !editing;
   $('archived-note').hidden = !session().archived;
   $('audit-form').hidden = session().archived;
-  $('draft-state').textContent = hasDraft(state.draft) ? 'Draft saved in this browser' : 'Draft saves automatically';
+  $('draft-state').textContent = hasDraft(state.draft) ? t('Draft saved in this browser') : t('Draft saves automatically');
 }
 function captureDraft() {
   state.draft = { location: $('location').value, editingId: state.draft.editingId, entries: [...$('entry-rows').children].map(row => Object.fromEntries(['upc', 'found', 'expected', 'notes'].map(field => [field, row.querySelector('.' + field).value]))) };
-  try { persist(state); $('draft-state').textContent = 'Draft saved in this browser'; }
-  catch (error) { saved = false; $('draft-state').textContent = 'Draft not saved — back up now'; if (!blocked) notify(error.message, true); }
+  try { persist(state); $('draft-state').textContent = t('Draft saved in this browser'); }
+  catch (error) { saved = false; $('draft-state').textContent = t('Draft not saved — back up now'); if (!blocked) notify(error.message, true); }
 }
 function updateDifference(row) {
   const output = row.querySelector('output');
@@ -145,7 +155,7 @@ function updateDifference(row) {
 }
 function statusBadge(record) {
   const status = statusOf(record), d = discrepancy(record);
-  return el('span', status === 'match' ? '✓ Match' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} ${status === 'shortage' ? 'Short' : 'Over'}`, `status-badge status-${status}`);
+  return el('span', status === 'match' ? t('✓ Match') : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} ${status === 'shortage' ? t('Short') : t('Over')}`, `status-badge status-${status}`);
 }
 function renderRecords() {
   const filtered = filteredRecords(), total = sessionRecords().length;
@@ -156,68 +166,76 @@ function renderRecords() {
   $('records-count').textContent = fmt(total);
   $('empty-state').hidden = filtered.length > 0;
   $('records-table').hidden = filtered.length === 0;
-  $('empty-state').querySelector('h3').textContent = total ? 'No counts match these filters.' : 'No counts recorded.';
-  $('empty-state').querySelector('p').textContent = total ? 'Try another search, change a date, or reset the filters.' : 'Enter a location and save a count, or load sample data to try the tool.';
+  $('empty-state').querySelector('h3').textContent = total ? t('No counts match these filters.') : t('No counts recorded.');
+  $('empty-state').querySelector('p').textContent = total ? t('Try another search, change a date, or reset the filters.') : t('Enter a location and save a count, or load sample data to try the tool.');
   $('load-demo').hidden = total > 0;
-  $('results-label').textContent = `${fmt(filtered.length)} of ${fmt(total)} counts · ${filtered.length ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} shown` : 'none shown'}`;
-  $('page-label').textContent = `Page ${page} of ${pages}`;
+  $('results-label').textContent = t('{filtered} of {total} counts · {shown}', { filtered: fmt(filtered.length), total: fmt(total), shown: filtered.length ? t('{first}–{last} shown', { first: fmt((page - 1) * PAGE_SIZE + 1), last: fmt(Math.min(page * PAGE_SIZE, filtered.length)) }) : t('none shown') });
+  $('page-label').textContent = t('Page {page} of {pages}', { page: fmt(page), pages: fmt(pages) });
   $('prev-page').disabled = page === 1; $('next-page').disabled = page === pages;
   for (const th of document.querySelectorAll('th[data-sort]')) {
     th.removeAttribute('aria-sort');
     th.querySelector('span').textContent = th.dataset.sort === sort ? direction === 'asc' ? '↑' : '↓' : '↕';
     if (th.dataset.sort === sort) th.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
   }
-  $('print-heading').textContent = `Audit: ${session().name} | ${new Date().toLocaleString()} | ${filtered.length} filtered counts | ${$('search').value ? 'Search: ' + $('search').value + ' | ' : ''}Status: ${$('status-filter').selectedOptions[0].textContent} | Dates: ${from || 'any'} to ${to || 'any'} (local time). Statistics cover the entire audit.`;
+  $('print-heading').textContent = [t('Audit') + ': ' + session().name, formatDateTime(), t('{count} filtered counts', { count: fmt(filtered.length) }), ...($('search').value ? [t('Search') + ': ' + $('search').value] : []), t('Status') + ': ' + $('status-filter').selectedOptions[0].textContent, t('Dates') + ': ' + (from || t('any')) + ' ' + t('to') + ' ' + (to || t('any')) + ' (' + t('local time') + '). ' + t('Statistics cover the entire audit.')].join(' | ');
 }
 function recordRow(r) {
   const tr = el('tr'); tr.dataset.recordId = r.id;
   const timeCell = el('td', undefined, 'timestamp'), time = el('time', humanDate(r.createdAt));
-  time.dateTime = r.createdAt; time.title = `Created: ${new Date(r.createdAt).toLocaleString()}\nUpdated: ${new Date(r.updatedAt).toLocaleString()}`;
-  time.append(el('span', new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+  time.dateTime = r.createdAt; time.title = t('Created: {date}\nUpdated: {updated}', { date: formatDateTime(r.createdAt), updated: formatDateTime(r.updatedAt) });
+  time.append(el('span', formatTime(r.createdAt)));
   timeCell.append(time); tr.append(timeCell, el('td', r.location, 'location-cell'), el('td', r.upc, 'barcode-cell'), el('td', fmt(r.found), 'number-cell'), el('td', fmt(r.expected), 'number-cell'));
   const differenceCell = el('td'); differenceCell.append(statusBadge(r));
   tr.append(differenceCell, el('td', r.notes || '—', 'note-cell'));
   const actionsCell = el('td', undefined, 'no-print'), actions = el('div', undefined, 'row-actions');
-  const edit = el('button', '✎', 'icon-button'); edit.type = 'button'; edit.title = 'Edit count'; edit.setAttribute('aria-label', `Edit ${r.upc} at ${r.location}`);
+  const edit = el('button', '✎', 'icon-button'); edit.type = 'button'; edit.title = t('Edit count'); edit.setAttribute('aria-label', t('Edit {upc} at {location}', { upc: r.upc, location: r.location }));
   edit.disabled = session().archived; edit.addEventListener('click', run(() => editRecord(r)));
-  const remove = el('button', '×', 'icon-button delete-button'); remove.type = 'button'; remove.title = 'Delete count'; remove.setAttribute('aria-label', `Delete ${r.upc} at ${r.location}`);
+  const remove = el('button', '×', 'icon-button delete-button'); remove.type = 'button'; remove.title = t('Delete count'); remove.setAttribute('aria-label', t('Delete {upc} at {location}', { upc: r.upc, location: r.location }));
   remove.disabled = session().archived;
   remove.addEventListener('click', run(async () => {
-    if (!await confirmAction('Delete this count?', `${r.upc} at ${r.location} will be removed. This cannot be undone. Download a backup first if you need a copy.`, 'Delete count', true)) return;
+    if (!await confirmAction(t('Delete this count?'), t('{upc} at {location} will be removed. This cannot be undone. Download a backup first if you need a copy.', { upc: r.upc, location: r.location }), t('Delete count'), true)) return;
     commit(next => { next.records = next.records.filter(x => x.id !== r.id); if (next.draft.editingId === r.id) next.draft = emptyDraft(); });
-    notify('Count deleted.');
+    notify(t('Count deleted.'));
   }));
   actions.append(edit, remove); actionsCell.append(actions); tr.append(actionsCell); return tr;
 }
 async function discardDraft() {
   if (!hasDraft(state.draft)) return true;
-  return confirmAction('Leave this draft?', 'Your current draft will be cleared. Choose Save Counts first if you want to keep it.', 'Clear draft', true);
+  return confirmAction(t('Leave this draft?'), t('Your current draft will be cleared. Choose Save Counts first if you want to keep it.'), t('Clear draft'), true);
 }
 async function editRecord(r) {
   if (!await discardDraft()) return;
   commit(next => { next.draft = { location: r.location, editingId: r.id, entries: [{ upc: r.upc, found: String(r.found), expected: String(r.expected), notes: r.notes }] }; });
   $('location').focus(); $('entry-title').scrollIntoView({ block: 'center' });
 }
+function localizeValidation(event) {
+  const input = event.target;
+  input.setCustomValidity('');
+  if (input.validity.valid) return;
+  input.setCustomValidity(input.validity.valueMissing ? t('Complete this field.') : input.type === 'number' ? t('Enter a whole number between 0 and {max}.', { max: fmt(1000000000) }) : t('Check this value.'));
+}
+$('audit-form').addEventListener('invalid', localizeValidation, true);
+$('audit-form').addEventListener('input', event => event.target.setCustomValidity?.(''));
 $('audit-form').addEventListener('submit', event => {
   event.preventDefault(); $('form-error').hidden = true;
   try {
-    if (session().archived) throw new Error('Reopen this audit before saving.');
+    if (session().archived) throw new Error(t('Reopen this audit before saving.'));
     const entries = state.draft.entries.map((entry, i) => {
       try { return validateEntry(entry, state.draft.location); }
-      catch (error) { throw new Error(`Barcode entry ${i + 1}: ${error.message}`); }
+      catch (error) { throw new Error(t('Barcode entry {number}: {error}', { number: i + 1, error: error.message })); }
     });
     const editing = state.draft.editingId, location = entries[0].location;
-    if (!editing && state.records.length + entries.length > MAX_RECORDS) throw new Error(`The app supports up to ${fmt(MAX_RECORDS)} counts. Back up and clear older audits first.`);
+    if (!editing && state.records.length + entries.length > MAX_RECORDS) throw new Error(t('The app supports up to {count} counts. Back up and clear older audits first.', { count: fmt(MAX_RECORDS) }));
     const now = new Date().toISOString();
     commit(next => {
       if (editing) {
         const index = next.records.findIndex(r => r.id === editing);
-        if (index < 0) throw new Error('This count is no longer available.');
+        if (index < 0) throw new Error(t('This count is no longer available.'));
         next.records[index] = { ...next.records[index], ...entries[0], updatedAt: now };
       } else next.records.push(...entries.map(entry => ({ ...entry, id: newId(), sessionId: next.activeSessionId, createdAt: now, updatedAt: now })));
       next.draft = emptyDraft(); next.draft.location = location;
     });
-    notify(editing ? 'Changes saved.' : `${entries.length} ${entries.length === 1 ? 'count' : 'counts'} saved.`);
+    notify(editing ? t('Changes saved.') : t(entries.length === 1 ? t('{count} count saved.') : t('{count} counts saved.'), { count: fmt(entries.length) }));
     $('entry-rows').querySelector('.upc').focus();
   } catch (error) { $('form-error').textContent = error.message; $('form-error').hidden = false; notify(error.message, true); }
 });
@@ -230,7 +248,7 @@ $('audit-form').addEventListener('keydown', event => {
 });
 $('location').addEventListener('input', captureDraft);
 $('add-upc').addEventListener('click', run(() => {
-  if (state.draft.entries.length >= 40) throw new Error('Save this batch before adding more than 40 barcodes.');
+  if (state.draft.entries.length >= 40) throw new Error(t('Save this batch before adding more than 40 barcodes.'));
   commit(next => next.draft.entries.push(emptyEntry()));
   $('entry-rows').lastElementChild.querySelector('.upc').focus();
 }));
@@ -250,12 +268,12 @@ function openDialog(title, content) {
 }
 $('close-dialog').addEventListener('click', () => $('app-dialog').close());
 $('app-dialog').addEventListener('close', () => { if (pendingConfirmation) { pendingConfirmation(false); pendingConfirmation = null; } });
-function confirmAction(title, message, label = 'Continue', danger = false, typed = '') {
+function confirmAction(title, message, label = t('Continue'), danger = false, typed = '') {
   const content = el('div'); content.append(el('p', message));
   let input;
-  if (typed) { const field = el('label', `Type ${typed} to confirm`); input = el('input'); input.autocomplete = 'off'; field.append(input); content.append(field); }
+  if (typed) { const field = el('label', t('Type {word} to confirm', { word: typed })); input = el('input'); input.autocomplete = 'off'; field.append(input); content.append(field); }
   const actions = el('div', undefined, 'dialog-actions');
-  const cancel = el('button', 'Cancel', 'button secondary'), accept = el('button', label, `button ${danger ? 'danger' : 'primary'}`);
+  const cancel = el('button', t('Cancel'), 'button secondary'), accept = el('button', label, `button ${danger ? 'danger' : 'primary'}`);
   cancel.type = accept.type = 'button';
   if (typed) { accept.disabled = true; input.addEventListener('input', () => { accept.disabled = input.value !== typed; }); }
   actions.append(cancel, accept); content.append(actions); openDialog(title, content);
@@ -267,14 +285,15 @@ function confirmAction(title, message, label = 'Continue', danger = false, typed
   });
 }
 function sessionNameDialog(existing) {
-  const content = el('form'), label = el('label', 'Audit name'), input = el('input');
-  input.required = true; input.maxLength = 80; input.placeholder = 'e.g. Receiving - Day Shift'; input.value = existing?.name || '';
-  label.append(input); const submit = el('button', existing ? 'Save name' : 'Start Audit', 'button primary'); submit.type = 'submit';
+  const content = el('form'), label = el('label', t('Audit name')), input = el('input');
+  input.addEventListener('invalid', localizeValidation); input.addEventListener('input', () => input.setCustomValidity(''));
+  input.required = true; input.maxLength = 80; input.placeholder = t('e.g. Receiving - Day Shift'); input.value = existing?.name || '';
+  label.append(input); const submit = el('button', existing ? t('Save name') : t('Start Audit'), 'button primary'); submit.type = 'submit';
   content.append(label, submit);
   content.addEventListener('submit', run(async event => {
     event.preventDefault();
-    const name = textValue(input.value, 'Audit name', 80);
-    if (!existing && state.sessions.length >= MAX_SESSIONS) throw new Error(`The app supports up to ${MAX_SESSIONS} audits.`);
+    const name = textValue(input.value, t('Audit name'), 80);
+    if (!existing && state.sessions.length >= MAX_SESSIONS) throw new Error(t('The app supports up to {count} audits.', { count: fmt(MAX_SESSIONS) }));
     if (!existing && hasDraft(state.draft)) {
       if (!await discardDraft()) return;
     }
@@ -282,86 +301,86 @@ function sessionNameDialog(existing) {
       if (existing) next.sessions.find(s => s.id === existing.id).name = name;
       else { const id = newId(); next.sessions.push({ id, name, createdAt: new Date().toISOString(), archived: false }); next.activeSessionId = id; next.draft = emptyDraft(); }
     });
-    resetFilters(); renderRecords(); $('app-dialog').close(); notify(existing ? 'Audit renamed.' : 'New audit started.');
+    resetFilters(); renderRecords(); $('app-dialog').close(); notify(existing ? t('Audit renamed.') : t('New audit started.'));
   }));
-  openDialog(existing ? 'Rename audit' : 'Start a new audit', content);
+  openDialog(existing ? t('Rename audit') : t('Start a new audit'), content);
 }
 function showSessions() {
-  const content = el('div'); content.append(el('p', 'Organize audits by area, shift, or date. Archived audits can still be viewed and exported. Reopen an audit to enter or edit counts.'));
-  const create = el('button', '+ Start Audit', 'button primary'); create.addEventListener('click', () => sessionNameDialog()); content.append(create);
+  const content = el('div'); content.append(el('p', t('Organize audits by area, shift, or date. Archived audits can still be viewed and exported. Reopen an audit to enter or edit counts.')));
+  const create = el('button', t('+ Start Audit'), 'button primary'); create.addEventListener('click', () => sessionNameDialog()); content.append(create);
   for (const s of state.sessions) {
     const item = el('div', undefined, 'session-list-item'), count = state.records.filter(r => r.sessionId === s.id).length;
-    item.append(el('strong', s.name + (s.id === state.activeSessionId ? ' · current' : '')), el('p', `${s.archived ? 'Archived' : 'Active'} · ${count} counts · ${humanDate(s.createdAt)}`));
-    const use = el('button', s.id === state.activeSessionId ? 'Current audit' : 'View audit', 'text-button'); use.disabled = s.id === state.activeSessionId;
+    item.append(el('strong', s.name + (s.id === state.activeSessionId ? t(' · current') : '')), el('p', t('{status} · {count} counts · {date}', { status: t(s.archived ? t('Archived') : t('Active')), count: fmt(count), date: humanDate(s.createdAt) })));
+    const use = el('button', s.id === state.activeSessionId ? t('Current audit') : t('View audit'), 'text-button'); use.disabled = s.id === state.activeSessionId;
     use.addEventListener('click', run(async () => { if (!await discardDraft()) return; resetFilters(); commit(next => { next.activeSessionId = s.id; next.draft = emptyDraft(); }); $('app-dialog').close(); }));
-    const rename = el('button', 'Rename', 'text-button'); rename.addEventListener('click', () => sessionNameDialog(s));
-    const archive = el('button', s.archived ? 'Reopen' : 'Archive', 'text-button');
+    const rename = el('button', t('Rename'), 'text-button'); rename.addEventListener('click', () => sessionNameDialog(s));
+    const archive = el('button', s.archived ? t('Reopen') : t('Archive'), 'text-button');
     archive.addEventListener('click', run(async () => {
       if (s.id === state.activeSessionId && hasDraft(state.draft) && !await discardDraft()) return;
       commit(next => { next.sessions.find(x => x.id === s.id).archived = !s.archived; if (s.id === next.activeSessionId) next.draft = emptyDraft(); });
-      showSessions(); notify(s.archived ? 'Audit reopened.' : 'Audit archived.');
+      showSessions(); notify(s.archived ? t('Audit reopened.') : t('Audit archived.'));
     }));
     item.append(use, rename, archive); content.append(item);
   }
-  openDialog('Audits', content);
+  openDialog(t('Audits'), content);
 }
 async function clearAuditCounts() {
   const current = session();
-  if (current.archived) throw new Error('Reopen this audit before clearing its counts.');
+  if (current.archived) throw new Error(t('Reopen this audit before clearing its counts.'));
   const id = current.id;
   const count = state.records.filter(r => r.sessionId === id).length;
-  if (!await confirmAction('Clear all counts in this audit?', `Delete all ${count} counts and the draft in “${current.name}”? Keep a backup if you may need them.`, 'Clear audit counts', true, 'CLEAR')) return;
+  if (!await confirmAction(t('Clear all counts in this audit?'), t('Delete all {count} counts and the draft in “{name}”? Keep a backup if you may need them.', { count: fmt(count), name: current.name }), t('Clear audit counts'), true, 'CLEAR')) return;
   commit(next => {
     next.records = next.records.filter(r => r.sessionId !== id);
     if (next.activeSessionId === id) next.draft = emptyDraft();
   });
-  notify('Current audit counts cleared.');
+  notify(t('Current audit counts cleared.'));
 }
 function showData() {
   const content = el('div');
   const storage = el('section', undefined, 'data-section');
-  storage.append(el('h3', 'Your counts stay in this browser'), el('p', 'No account or cloud sync. Other devices and browser profiles have separate data. Clearing browser data can remove your audits. Download backups regularly. Avoid confidential inventory in a public demo.'));
-  const back = el('button', 'Download JSON backup', 'button primary'); back.addEventListener('click', backup); storage.append(back);
+  storage.append(el('h3', t('Your counts stay in this browser')), el('p', t('No account or cloud sync. Other devices and browser profiles have separate data. Clearing browser data can remove your audits. Download backups regularly. Avoid confidential inventory in a public demo.')));
+  const back = el('button', t('Download JSON backup'), 'button primary'); back.addEventListener('click', backup); storage.append(back);
   if (fatalStorage) {
-    const raw = el('button', 'Download raw recovery data', 'button secondary');
-    raw.addEventListener('click', () => download(lastStored || 'Storage was unavailable.', 'inventory-audit-recovery.txt', 'text/plain')); storage.append(raw);
+    const raw = el('button', t('Download raw recovery data'), 'button secondary');
+    raw.addEventListener('click', () => download(lastStored || t('Storage was unavailable.'), 'inventory-audit-recovery.txt', 'text/plain')); storage.append(raw);
   }
   const restore = el('section', undefined, 'data-section');
-  restore.append(el('h3', 'Restore a V2 backup'), el('p', 'Restore replaces all V2 audits, saved counts, and the current draft. It never changes the original ICQA Tool data. Only use backups you trust. Maximum file size: 8 MB.'));
-  const label = el('label', 'Choose an Inventory Audit V2 JSON file'), file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; label.append(file); restore.append(label);
+  restore.append(el('h3', t('Restore a V2 backup')), el('p', t('Restore replaces all V2 audits, saved counts, and the current draft. It never changes the original ICQA Tool data. Only use backups you trust. Maximum file size: 8 MB.')));
+  const label = el('label', t('Choose an Inventory Audit V2 JSON file')), file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; label.append(file); restore.append(label);
   file.addEventListener('change', run(async () => {
     const selected = file.files[0]; if (!selected) return;
-    if (selected.size > 8 * 1024 * 1024) throw new Error('This backup is too large. Maximum size is 8 MB.');
+    if (selected.size > 8 * 1024 * 1024) throw new Error(t('This backup is too large. Maximum size is 8 MB.'));
     let restored;
     try { restored = validateState(JSON.parse(await selected.text())); }
-    catch (error) { file.value = ''; throw new Error(`Backup not restored: ${error.message}`); }
-    const ok = await confirmAction('Replace V2 data with this backup?', `Restore ${restored.sessions.length} audits and ${restored.records.length} counts. A copy of your current V2 data will download first. Existing data will then be replaced.`, 'Restore backup', true, 'RESTORE');
+    catch (error) { file.value = ''; throw new Error(t('Backup not restored: {error}', { error: error instanceof SyntaxError ? t('The backup file is not valid JSON.') : error.message })); }
+    const ok = await confirmAction(t('Replace V2 data with this backup?'), t('Restore {audits} audits and {counts} counts. A copy of your current V2 data will download first. Existing data will then be replaced.', { audits: fmt(restored.sessions.length), counts: fmt(restored.records.length) }), t('Restore backup'), true, 'RESTORE');
     if (!ok) return;
     if (fatalStorage) download(lastStored || '', 'inventory-audit-before-restore.txt', 'text/plain'); else backup();
-    persist(restored, { recovery: fatalStorage }); resetFilters(); render(); notify('Backup restored and saved in this browser.');
+    persist(restored, { recovery: fatalStorage }); resetFilters(); render(); notify(t('Backup restored and saved in this browser.'));
   }));
   const demo = el('section', undefined, 'data-section');
-  demo.append(el('h3', 'Try sample data'), el('p', 'Create a separate sample audit with six fictional counts. Your other audits stay available.'));
-  const load = el('button', 'Load sample data', 'button secondary'); load.addEventListener('click', run(loadDemo)); demo.append(load);
+  demo.append(el('h3', t('Try sample data')), el('p', t('Create a separate sample audit with six fictional counts. Your other audits stay available.')));
+  const load = el('button', t('Load sample data'), 'button secondary'); load.addEventListener('click', run(loadDemo)); demo.append(load);
   const danger = el('section', undefined, 'danger-zone');
-  danger.append(el('h3', 'Clear this audit’s counts'), el('p', `Remove all saved counts in “${session().name}”. Other audits and the original ICQA Tool are unaffected. This cannot be undone. Download a backup first.`));
-  const clear = el('button', 'Clear audit counts', 'button danger'); clear.disabled = session().archived;
+  danger.append(el('h3', t('Clear this audit’s counts')), el('p', t('Remove all saved counts in “{name}”. Other audits and the original ICQA Tool are unaffected. This cannot be undone. Download a backup first.', { name: session().name })));
+  const clear = el('button', t('Clear audit counts'), 'button danger'); clear.disabled = session().archived;
   clear.addEventListener('click', run(clearAuditCounts));
-  danger.append(clear); content.append(storage, restore, demo, danger); openDialog('Data & backups', content);
+  danger.append(clear); content.append(storage, restore, demo, danger); openDialog(t('Data & backups'), content);
 }
 async function loadDemo() {
-  if (state.sessions.length >= MAX_SESSIONS || state.records.length + 6 > MAX_RECORDS) throw new Error('Back up and clear old records before loading the demo.');
+  if (state.sessions.length >= MAX_SESSIONS || state.records.length + 6 > MAX_RECORDS) throw new Error(t('Back up and clear old records before loading the demo.'));
   if (!await discardDraft()) return;
   const demo = demoSession(); resetFilters();
   commit(next => { next.sessions.push(demo.session); next.records.push(...demo.records); next.activeSessionId = demo.session.id; next.draft = emptyDraft(); });
-  $('app-dialog').close(); notify('Sample data loaded in a separate audit.');
+  $('app-dialog').close(); notify(t('Sample data loaded in a separate audit.'));
 }
 function showGuide() {
-  const content = el('div'); content.append(el('p', 'Record warehouse counts, check differences, and export reports. Each saved count belongs to an audit.'));
+  const content = el('div'); content.append(el('p', t('Record warehouse counts, check differences, and export reports. Each saved count belongs to an audit.')));
   const list = el('ol', undefined, 'guide-list');
-  for (const text of ['Start or choose an audit. Name it by area, shift, or date, then enter a warehouse location.', 'Scan or type a UPC / barcode. Physical Qty is the number of units you count. System Qty is the number shown in your inventory system. Enter whole numbers, including zero.', 'Enter moves between fields. A keyboard-style scanner with an Enter suffix moves from barcode to physical quantity. Tab also works normally.', 'Add more UPC rows for the same location, then choose Save Counts. The location stays ready for the next count; duplicate barcodes are allowed for recounts.', 'Search or filter the Count Log by status and date. Click a column heading to sort. Excel, CSV, and print include all filtered counts, across every page.', 'Edit or delete a count using its row actions. Archive finished audits to protect them from edits; reopen when needed.', 'Download JSON backups for a full copy of all audits, saved counts, and drafts. Restore replaces V2 data after confirmation. Backups from the original ICQA Tool are not supported.']) list.append(el('li', text));
-  content.append(list, el('h3', 'Excel & Google Sheets'), el('p', 'Choose Export report, then Export Excel (.xlsx). The workbook includes your filtered counts and an audit summary. To use Google Sheets, open a spreadsheet and choose File → Import → Upload, then select the downloaded Excel file. Opening a downloaded file on your computer uses the app assigned to that file type.'), el('h3', 'How the numbers work'), el('p', 'Difference = physical − system. Zero is a match; a negative difference is a shortage; a positive difference is an overage. Match rate is matching counts ÷ total counts. Shortage and overage units are summed separately, without canceling each other out. Dashboard metrics always cover the whole current audit, including recounts. They do not represent total inventory on hand.'), el('h3', 'Independent by design'), el('p', 'Inventory Audit by Norvak is independent software, without affiliation with any employer, retailer, or warehouse operator. Use fictional records for demonstrations. Browser-local storage is not encrypted and is not an enterprise inventory system.'));
-  openDialog('Quick guide', content);
+  for (const text of [t('Start or choose an audit. Name it by area, shift, or date, then enter a warehouse location.'), t('Scan or type a UPC / barcode. Physical Qty is the number of units you count. System Qty is the number shown in your inventory system. Enter whole numbers, including zero.'), t('Enter moves between fields. A keyboard-style scanner with an Enter suffix moves from barcode to physical quantity. Tab also works normally.'), t('Add more UPC rows for the same location, then choose Save Counts. The location stays ready for the next count; duplicate barcodes are allowed for recounts.'), t('Search or filter the Count Log by status and date. Click a column heading to sort. Excel, CSV, and print include all filtered counts, across every page.'), t('Edit or delete a count using its row actions. Archive finished audits to protect them from edits; reopen when needed.'), t('Download JSON backups for a full copy of all audits, saved counts, and drafts. Restore replaces V2 data after confirmation. Backups from the original ICQA Tool are not supported.')]) list.append(el('li', text));
+  content.append(list, el('h3', t('Excel & Google Sheets')), el('p', t('Choose Export report, then Export Excel (.xlsx). The workbook includes your filtered counts and an audit summary. To use Google Sheets, open a spreadsheet and choose File → Import → Upload, then select the downloaded Excel file. Opening a downloaded file on your computer uses the app assigned to that file type.')), el('h3', t('How the numbers work')), el('p', t('Difference = physical − system. Zero is a match; a negative difference is a shortage; a positive difference is an overage. Match rate is matching counts ÷ total counts. Shortage and overage units are summed separately, without canceling each other out. Dashboard metrics always cover the whole current audit, including recounts. They do not represent total inventory on hand.')), el('h3', t('Independent by design')), el('p', t('Inventory Audit by Norvak is independent software, without affiliation with any employer, retailer, or warehouse operator. Use fictional records for demonstrations. Browser-local storage is not encrypted and is not an enterprise inventory system.')));
+  openDialog(t('Quick guide'), content);
 }
 for (const id of ['guide-nav', 'help-button']) $(id).addEventListener('click', showGuide);
 for (const id of ['data-nav', 'footer-data']) $(id).addEventListener('click', showData);
@@ -378,34 +397,34 @@ $('prev-page').addEventListener('click', () => { page--; renderRecords(); });
 $('next-page').addEventListener('click', () => { page++; renderRecords(); });
 function showExport() {
   const records = filteredRecords();
-  if (!records.length) return notify('There are no counts to export with these filters.', true);
+  if (!records.length) return notify(t('There are no counts to export with these filters.'), true);
   const snapshot = structuredClone(state.sessions), name = session().name;
   const content = el('div');
-  content.append(el('p', `${records.length} filtered counts from “${name}”. All matching pages are included.`));
-  const excel = el('button', 'Export Excel (.xlsx)', 'button primary');
-  const csv = el('button', 'Download CSV', 'button secondary');
+  content.append(el('p', t('{count} filtered counts from “{name}”. All matching pages are included.', { count: fmt(records.length), name })));
+  const excel = el('button', t('Export Excel (.xlsx)'), 'button primary');
+  const csv = el('button', t('Download CSV'), 'button secondary');
   excel.type = csv.type = 'button';
   excel.addEventListener('click', run(async () => {
-    excel.disabled = true; excel.textContent = 'Preparing Excel…';
+    excel.disabled = true; excel.textContent = t('Preparing Excel…');
     try {
       const XLSX = await loadExcelEngine();
       const workbook = buildAuditWorkbook(XLSX, records, snapshot, name);
       const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array', compression: true });
       download(bytes, `inventory-audit-${localDate(new Date())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      notify('Excel file downloaded. Open it in Excel or import it into Google Sheets.');
-    } finally { excel.disabled = false; excel.textContent = 'Export Excel (.xlsx)'; }
+      notify(t('Excel file downloaded. Open it in Excel or import it into Google Sheets.'));
+    } finally { excel.disabled = false; excel.textContent = t('Export Excel (.xlsx)'); }
   }));
   csv.addEventListener('click', () => {
     download(toCSV(records, snapshot), `inventory-audit-${localDate(new Date())}.csv`, 'text/csv;charset=utf-8');
-    notify(`${records.length} filtered counts exported as CSV.`);
+    notify(t('{count} filtered counts exported as CSV.', { count: fmt(records.length) }));
   });
-  content.append(excel, csv, el('h3', 'Use in Google Sheets'), el('p', 'Open a spreadsheet in Google Sheets, then choose File → Import → Upload and select the downloaded .xlsx file. Excel export includes a Count Log sheet and a Summary sheet.'), el('p', 'If a downloaded file opens in VS Code, use Open with → Excel on your computer, or import the file into Google Sheets. Your browser does not upload this report automatically.'));
-  openDialog('Export audit report', content);
+  content.append(excel, csv, el('h3', t('Use in Google Sheets')), el('p', t('Open a spreadsheet in Google Sheets, then choose File → Import → Upload and select the downloaded .xlsx file. Excel export includes a Count Log sheet and a Summary sheet.')), el('p', t('If a downloaded file opens in VS Code, use Open with → Excel on your computer, or import the file into Google Sheets. Your browser does not upload this report automatically.')));
+  openDialog(t('Export audit report'), content);
 }
 $('export-button').addEventListener('click', showExport);
 function preparePrint() {
   $('records-body').replaceChildren(...filteredRecords().map(recordRow));
-  $('results-label').textContent = `${filteredRecords().length} filtered counts · all pages`;
+  $('results-label').textContent = t('{count} filtered counts · all pages', { count: fmt(filteredRecords().length) });
 }
 window.addEventListener('beforeprint', preparePrint);
 window.addEventListener('afterprint', renderRecords);
@@ -416,5 +435,19 @@ window.addEventListener('storage', event => {
     storageAlert('Audit data changed in another tab. Saving is paused to prevent overwriting it. Reload to use the latest copy; any unsaved draft will be downloaded first.');
   }
 });
+$('language-select').addEventListener('change', event => {
+  setLanguage(event.target.value);
+  let remembered = false;
+  try { remembered = saveLanguage(localStorage); } catch {}
+  document.documentElement.lang = getLanguage();
+  applyStaticLanguage();
+  render();
+  $('form-error').hidden = true;
+  clearTimeout(toastTimer); $('toast').hidden = true;
+  if (storageIssue) storageAlert(storageIssue);
+  else $('save-state').textContent = !saved ? t('⚠ Saving needs attention') : lastSavedAt ? t('✓ Saved in this browser · {time}', { time: formatTime(lastSavedAt) }) : t('✓ Ready · local storage');
+  if (!remembered) notify(t('Language changed for this visit. This browser could not save the language preference.'), true);
+});
 window.addEventListener('beforeunload', event => { if (!saved) { event.preventDefault(); event.returnValue = ''; } });
 render();
+

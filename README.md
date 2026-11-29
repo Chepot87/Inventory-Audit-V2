@@ -1,6 +1,6 @@
 # Inventory Audit by Norvak
 
-**Inventory Audit V2 · v2.0.3**
+**Inventory Audit V2 · v2.1.0**
 
 A focused, browser-local inventory auditing application by **Norvak Web**. Capture counts, identify shortages and overages, organize audits, and export clear reports. Built from inventory control and quality assurance experience, with a straightforward interface for repetitive auditing.
 
@@ -9,6 +9,8 @@ A focused, browser-local inventory auditing application by **Norvak Web**. Captu
 ![Inventory Audit by Norvak artwork](assets/inventory-audit-cover.webp)
 
 ## Features
+
+- **English, Español, and Kreyòl ayisyen** language selector. Changes interface text, instructions, validation, and exported report labels in place. Remembers the selection in this browser under a separate preference key. Audit names, barcodes, locations, notes, quantities, and JSON backups keep their original data.
 
 - Dark, responsive Norvak dashboard with existing Norvak branding and approved artwork.
 - Multiple barcodes per location, zero quantities, notes, creation timestamps and edit timestamps.
@@ -66,6 +68,12 @@ Recounts are separate records, even when location and barcode repeat. These metr
 - A failed write produces a visible warning and does not report a record as saved. Conflicting changes from another tab pause writing. Back up unsaved work and reload to continue. This is a single-user tool; simultaneous collaborative editing is not supported.
 - Browser data clearing, private mode, browser resets, profile changes and storage limits can remove or prevent persistence. Download backups. No public demo should contain employer inventory, employee data or internal operational information.
 
+## Languages
+
+Use the language selector in the top bar. English is the default. A language change keeps the current audit, filters, and draft in place. Language preferences do not change the audit data revision or trigger audit-storage conflicts in other tabs. If browser storage is unavailable, the selection works for the current visit and a message explains that it could not be remembered.
+
+The interface and Excel/CSV report headings, statuses, and summaries follow the selected language. Names and notes are user data and are not translated. UTC ISO export timestamps and numeric spreadsheet cells stay consistent. The confirmation tokens `CLEAR` and `RESTORE` remain the same in every language; the surrounding instructions are translated.
+
 ## Technologies and structure
 
 Buildless HTML, CSS and JavaScript ES modules. No framework, remote fonts, icon libraries, paid services or build step. A local, pinned copy of **SheetJS CE 0.20.3 mini** is loaded only for Excel export, under its included Apache 2.0 license. No audit data goes to SheetJS. The Manrope font is served locally with its OFL license. Existing Norvak assets are reused locally.
@@ -116,3 +124,4 @@ The approved release is published from the `main` branch and repository root usi
 Inventory Audit by Norvak is independent software developed by [Norvak Web](https://chepot87.github.io/Norvak-Web-V3/). It is not affiliated with or endorsed by any retailer, warehouse operator or employer. The [original ICQA Tool](https://github.com/Chepot87/ICQAtool) remains a separate previous version.
 
 Application code and Norvak brand artwork are not granted a third-party reuse license by this repository. The included Manrope font remains under its supplied OFL license. The vendored SheetJS library remains under its included Apache 2.0 license.
+
