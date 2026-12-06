@@ -121,7 +121,7 @@ The approved release is published from the `main` branch and repository root usi
 
 ## Project identity
 
-Inventory Audit by Norvak is independent software developed by [Norvak Web](https://chepot87.github.io/Norvak-Web-V3/). It is not affiliated with or endorsed by any retailer, warehouse operator or employer. The [original ICQA Tool](https://github.com/Chepot87/ICQAtool) remains a separate previous version.
+Inventory Audit by Norvak is independent software developed by [Norvak Web](https://chepot87.github.io/Norvak-Links-V2/). It is not affiliated with or endorsed by any retailer, warehouse operator or employer. The [original ICQA Tool](https://github.com/Chepot87/ICQAtool) remains a separate previous version.
 
 Application code and Norvak brand artwork are not granted a third-party reuse license by this repository. The included Manrope font remains under its supplied OFL license. The vendored SheetJS library remains under its included Apache 2.0 license.
 
